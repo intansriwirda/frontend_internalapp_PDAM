@@ -41,40 +41,31 @@ class RequestAccountService {
     throw Exception('Gagal mengambil data admin request account');
   }
 
-  // Tambah parameter files opsional
   static Future<RequestAccount> create(RequestAccount request, {List<File>? files}) async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('token') ?? '';
 
-    // Kalau ada file PDF, pakai multipart
-    if (files != null && files.isNotEmpty) {
-      var multiRequest = http.MultipartRequest(
-        'POST',
-        Uri.parse('${ApiConfig.baseUrl}/request-accounts'),
-      );
-      multiRequest.headers['Authorization'] = 'Bearer $token';
-      multiRequest.fields['data'] = jsonEncode(request.toJson());
+    var multiRequest = http.MultipartRequest(
+      'POST',
+      Uri.parse('${ApiConfig.baseUrl}/request-accounts'),
+    );
 
+    multiRequest.headers['Authorization'] = 'Bearer $token';
+    multiRequest.fields['aplikasiId'] = request.aplikasi.id.toString();
+    multiRequest.fields['divisiId'] = request.divisi.id.toString();
+    if (request.catatan != null && request.catatan!.isNotEmpty) {
+      multiRequest.fields['catatan'] = request.catatan!;
+    }
+
+    if (files != null && files.isNotEmpty) {
       for (File file in files) {
         multiRequest.files.add(await http.MultipartFile.fromPath('files', file.path));
       }
-
-      final streamedResponse = await multiRequest.send();
-      final response = await http.Response.fromStream(streamedResponse);
-
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        return RequestAccount.fromJson(jsonDecode(response.body));
-      }
-      throw Exception('Gagal menambah request account: ${response.statusCode} - ${response.body}');
     }
 
-    // Kalau tidak ada file, pakai JSON biasa
-    final headers = await _getHeaders();
-    final response = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/request-accounts'),
-      headers: headers,
-      body: jsonEncode(request.toJson()),
-    );
+    final streamedResponse = await multiRequest.send();
+    final response = await http.Response.fromStream(streamedResponse);
+
     if (response.statusCode == 200 || response.statusCode == 201) {
       return RequestAccount.fromJson(jsonDecode(response.body));
     }

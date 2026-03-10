@@ -13,7 +13,7 @@ class _AdminRequestAccountScreenState extends State<AdminRequestAccountScreen> {
   List<RequestAccount> _requests = [];
   bool _isLoading = true;
   String _selectedFilter = 'SEMUA';
-  final List<String> _filters = ['SEMUA', 'PENDING', 'APPROVED', 'REJECTED'];
+  final List<String> _filters = ['SEMUA', 'PENDING', 'DIKERJAKAN', 'SELESAI'];
 
   @override
   void initState() {
@@ -56,6 +56,17 @@ class _AdminRequestAccountScreenState extends State<AdminRequestAccountScreen> {
     return '${date.day} ${_getMonthName(date.month)} ${date.year} ${date.hour}:${date.minute.toString().padLeft(2, '0')}';
   }
 
+  Map<String, dynamic> _getStatusStyle(String status) {
+    switch (status) {
+      case 'DIKERJAKAN':
+        return {'color': const Color(0xFFF59E0B), 'bg': const Color(0xFFFEF3C7), 'icon': Icons.build_circle_rounded};
+      case 'SELESAI':
+        return {'color': const Color(0xFF10B981), 'bg': const Color(0xFFD1FAE5), 'icon': Icons.check_circle_rounded};
+      default:
+        return {'color': const Color(0xFF64748B), 'bg': const Color(0xFFF1F5F9), 'icon': Icons.pending_rounded};
+    }
+  }
+
   void _showUpdateStatusDialog(RequestAccount request) {
     String selectedStatus = request.status ?? 'PENDING';
     final catatanController = TextEditingController();
@@ -73,18 +84,24 @@ class _AdminRequestAccountScreenState extends State<AdminRequestAccountScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Update Status', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
+                const Text('Update Status',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
                 const SizedBox(height: 4),
-                Text(request.namaPemohon, style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
+                Text(request.namaPemohon,
+                    style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
                 const SizedBox(height: 20),
 
-                // Pilih Status
-                const Text('Status', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+                const Text('Status',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
                 const SizedBox(height: 8),
                 Row(
-                  children: ['PENDING', 'APPROVED', 'REJECTED'].map((status) {
+                  children: ['PENDING', 'DIKERJAKAN', 'SELESAI'].map((status) {
                     final isSelected = selectedStatus == status;
-                    Color color = status == 'APPROVED' ? const Color(0xFF10B981) : status == 'REJECTED' ? const Color(0xFFEF4444) : const Color(0xFF64748B);
+                    Color color = status == 'SELESAI'
+                        ? const Color(0xFF10B981)
+                        : status == 'DIKERJAKAN'
+                            ? const Color(0xFFF59E0B)
+                            : const Color(0xFF64748B);
                     return Expanded(
                       child: GestureDetector(
                         onTap: () => setDialogState(() => selectedStatus = status),
@@ -95,7 +112,13 @@ class _AdminRequestAccountScreenState extends State<AdminRequestAccountScreen> {
                             color: isSelected ? color : color.withOpacity(0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Center(child: Text(status, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: isSelected ? Colors.white : color))),
+                          child: Center(
+                            child: Text(status,
+                                style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: isSelected ? Colors.white : color)),
+                          ),
                         ),
                       ),
                     );
@@ -103,17 +126,23 @@ class _AdminRequestAccountScreenState extends State<AdminRequestAccountScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Tanggal Pengerjaan
-                const Text('Tanggal Pengerjaan', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+                const Text('Tanggal Pengerjaan',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
                 const SizedBox(height: 8),
                 GestureDetector(
                   onTap: () async {
-                    final date = await showDatePicker(context: context, initialDate: DateTime.now(), firstDate: DateTime(2020), lastDate: DateTime(2030));
+                    final date = await showDatePicker(
+                        context: context,
+                        initialDate: DateTime.now(),
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2030));
                     if (date != null) {
-                      final time = await showTimePicker(context: context, initialTime: TimeOfDay.now());
+                      final time =
+                          await showTimePicker(context: context, initialTime: TimeOfDay.now());
                       if (time != null) {
                         setDialogState(() {
-                          selectedDate = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+                          selectedDate = DateTime(
+                              date.year, date.month, date.day, time.hour, time.minute);
                         });
                       }
                     }
@@ -121,14 +150,23 @@ class _AdminRequestAccountScreenState extends State<AdminRequestAccountScreen> {
                   child: Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE2E8F0))),
+                    decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE2E8F0))),
                     child: Row(
                       children: [
                         const Icon(Icons.calendar_today_rounded, size: 18, color: Color(0xFF00B4DB)),
                         const SizedBox(width: 10),
                         Text(
-                          selectedDate != null ? _formatDate(selectedDate) : 'Pilih tanggal pengerjaan',
-                          style: TextStyle(fontSize: 13, color: selectedDate != null ? const Color(0xFF1E293B) : const Color(0xFF94A3B8)),
+                          selectedDate != null
+                              ? _formatDate(selectedDate)
+                              : 'Pilih tanggal pengerjaan',
+                          style: TextStyle(
+                              fontSize: 13,
+                              color: selectedDate != null
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFF94A3B8)),
                         ),
                       ],
                     ),
@@ -136,8 +174,8 @@ class _AdminRequestAccountScreenState extends State<AdminRequestAccountScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Catatan
-                const Text('Catatan (Opsional)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+                const Text('Catatan (Opsional)',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
                 const SizedBox(height: 8),
                 TextField(
                   controller: catatanController,
@@ -148,9 +186,13 @@ class _AdminRequestAccountScreenState extends State<AdminRequestAccountScreen> {
                     filled: true,
                     fillColor: const Color(0xFFF8FAFC),
                     contentPadding: const EdgeInsets.all(14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF00B4DB), width: 1.5)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFF00B4DB), width: 1.5)),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -159,7 +201,12 @@ class _AdminRequestAccountScreenState extends State<AdminRequestAccountScreen> {
                   children: [
                     Expanded(
                       child: TextButton(
-                        style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), backgroundColor: const Color(0xFFF1F5F9), foregroundColor: const Color(0xFF475569), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                        style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            backgroundColor: const Color(0xFFF1F5F9),
+                            foregroundColor: const Color(0xFF475569),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12))),
                         onPressed: () => Navigator.pop(context),
                         child: const Text('Batal', style: TextStyle(fontWeight: FontWeight.w600)),
                       ),
@@ -167,7 +214,13 @@ class _AdminRequestAccountScreenState extends State<AdminRequestAccountScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), backgroundColor: const Color(0xFF00B4DB), foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                        style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            backgroundColor: const Color(0xFF00B4DB),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12))),
                         onPressed: () async {
                           Navigator.pop(context);
                           try {
@@ -210,17 +263,32 @@ class _AdminRequestAccountScreenState extends State<AdminRequestAccountScreen> {
               final filter = _filters[index];
               final isSelected = _selectedFilter == filter;
               return GestureDetector(
-                onTap: () { setState(() => _selectedFilter = filter); _loadData(); },
+                onTap: () {
+                  setState(() => _selectedFilter = filter);
+                  _loadData();
+                },
                 child: Container(
                   margin: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   decoration: BoxDecoration(
                     color: isSelected ? const Color(0xFF00B4DB) : Colors.white,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: isSelected ? const Color(0xFF00B4DB) : const Color(0xFFE2E8F0)),
-                    boxShadow: isSelected ? [BoxShadow(color: const Color(0xFF00B4DB).withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 4))] : [],
+                    border: Border.all(
+                        color: isSelected ? const Color(0xFF00B4DB) : const Color(0xFFE2E8F0)),
+                    boxShadow: isSelected
+                        ? [BoxShadow(
+                            color: const Color(0xFF00B4DB).withOpacity(0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 4))]
+                        : [],
                   ),
-                  child: Center(child: Text(filter, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isSelected ? Colors.white : const Color(0xFF64748B)))),
+                  child: Center(
+                    child: Text(filter,
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: isSelected ? Colors.white : const Color(0xFF64748B))),
+                  ),
                 ),
               );
             },
@@ -230,12 +298,27 @@ class _AdminRequestAccountScreenState extends State<AdminRequestAccountScreen> {
           child: _isLoading
               ? const Center(child: CircularProgressIndicator(color: Color(0xFF00B4DB)))
               : _requests.isEmpty
-                  ? Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.manage_accounts_rounded, size: 80, color: const Color(0xFF00B4DB).withOpacity(0.5)), const SizedBox(height: 16), const Text('Belum Ada Request', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)))]))
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.manage_accounts_rounded,
+                              size: 80, color: const Color(0xFF00B4DB).withOpacity(0.5)),
+                          const SizedBox(height: 16),
+                          const Text('Belum Ada Request',
+                              style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF1E293B))),
+                        ],
+                      ),
+                    )
                   : RefreshIndicator(
                       onRefresh: _loadData,
                       color: const Color(0xFF00B4DB),
                       child: ListView.builder(
-                        padding: const EdgeInsets.only(left: 20, right: 20, bottom: 20, top: 10),
+                        padding:
+                            const EdgeInsets.only(left: 20, right: 20, bottom: 20, top: 10),
                         itemCount: _requests.length,
                         itemBuilder: (context, index) => _buildCard(_requests[index]),
                       ),
@@ -246,11 +329,22 @@ class _AdminRequestAccountScreenState extends State<AdminRequestAccountScreen> {
   }
 
   Widget _buildCard(RequestAccount request) {
-    Color statusColor = request.status == 'APPROVED' ? const Color(0xFF10B981) : request.status == 'REJECTED' ? const Color(0xFFEF4444) : const Color(0xFF64748B);
+    final statusStyle = _getStatusStyle(request.status ?? 'PENDING');
+    final statusColor = statusStyle['color'] as Color;
+    final statusBg = statusStyle['bg'] as Color;
+    final statusIcon = statusStyle['icon'] as IconData;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: const Color(0xFF94A3B8).withOpacity(0.15), blurRadius: 20, offset: const Offset(0, 6))]),
+      decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+                color: const Color(0xFF94A3B8).withOpacity(0.15),
+                blurRadius: 20,
+                offset: const Offset(0, 6))
+          ]),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -262,17 +356,38 @@ class _AdminRequestAccountScreenState extends State<AdminRequestAccountScreen> {
               children: [
                 Expanded(
                   child: Wrap(
-                    spacing: 8, runSpacing: 8,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(color: const Color(0xFF00B4DB).withOpacity(0.1), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFF00B4DB).withOpacity(0.3))),
-                        child: Text(request.aplikasi.namaAplikasi, style: const TextStyle(color: Color(0xFF0091B3), fontSize: 12, fontWeight: FontWeight.bold)),
+                        decoration: BoxDecoration(
+                            color: const Color(0xFF00B4DB).withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(20),
+                            border:
+                                Border.all(color: const Color(0xFF00B4DB).withOpacity(0.3))),
+                        child: Text(request.aplikasi.namaAplikasi,
+                            style: const TextStyle(
+                                color: Color(0xFF0091B3),
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold)),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(color: statusColor.withOpacity(0.1), borderRadius: BorderRadius.circular(20)),
-                        child: Text(request.status ?? 'PENDING', style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.bold)),
+                        decoration: BoxDecoration(
+                            color: statusBg, borderRadius: BorderRadius.circular(20)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(statusIcon, size: 13, color: statusColor),
+                            const SizedBox(width: 5),
+                            Text(request.status ?? 'PENDING',
+                                style: TextStyle(
+                                    color: statusColor,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold)),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -281,7 +396,9 @@ class _AdminRequestAccountScreenState extends State<AdminRequestAccountScreen> {
                   onTap: () => _showUpdateStatusDialog(request),
                   child: Container(
                     padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: const Color(0xFF00B4DB).withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(
+                        color: const Color(0xFF00B4DB).withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(10)),
                     child: const Icon(Icons.edit_rounded, color: Color(0xFF00B4DB), size: 20),
                   ),
                 ),
@@ -290,24 +407,54 @@ class _AdminRequestAccountScreenState extends State<AdminRequestAccountScreen> {
             const SizedBox(height: 12),
             const Divider(color: Color(0xFFF1F5F9), height: 1),
             const SizedBox(height: 12),
-            Row(children: [const Icon(Icons.calendar_today_rounded, size: 14, color: Color(0xFF94A3B8)), const SizedBox(width: 6), Text('Request: ${_formatDate(request.createdAt)}', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)))]),
+            Row(children: [
+              const Icon(Icons.calendar_today_rounded, size: 14, color: Color(0xFF94A3B8)),
+              const SizedBox(width: 6),
+              Text('Request: ${_formatDate(request.createdAt)}',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+            ]),
             if (request.tanggalPengerjaan != null) ...[
               const SizedBox(height: 4),
-              Row(children: [const Icon(Icons.engineering_rounded, size: 14, color: Color(0xFF94A3B8)), const SizedBox(width: 6), Text('Pengerjaan: ${_formatDate(request.tanggalPengerjaan)}', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)))]),
+              Row(children: [
+                const Icon(Icons.engineering_rounded, size: 14, color: Color(0xFF94A3B8)),
+                const SizedBox(width: 6),
+                Text('Pengerjaan: ${_formatDate(request.tanggalPengerjaan)}',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+              ]),
             ],
             const SizedBox(height: 8),
-            Row(children: [const Icon(Icons.person_rounded, size: 14, color: Color(0xFF94A3B8)), const SizedBox(width: 6), Text(request.namaPemohon, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)))]),
+            Row(children: [
+              const Icon(Icons.person_rounded, size: 14, color: Color(0xFF94A3B8)),
+              const SizedBox(width: 6),
+              Text(request.namaPemohon,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1E293B))),
+            ]),
             const SizedBox(height: 4),
-            Row(children: [const Icon(Icons.email_outlined, size: 14, color: Color(0xFF94A3B8)), const SizedBox(width: 6), Text(request.emailPemohon, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)))]),
+            Row(children: [
+              const Icon(Icons.email_outlined, size: 14, color: Color(0xFF94A3B8)),
+              const SizedBox(width: 6),
+              Text(request.emailPemohon,
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+            ]),
             const SizedBox(height: 4),
-            Row(children: [const Icon(Icons.corporate_fare_rounded, size: 14, color: Color(0xFF94A3B8)), const SizedBox(width: 6), Text(request.divisi.namaDivisi, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)))]),
+            Row(children: [
+              const Icon(Icons.corporate_fare_rounded, size: 14, color: Color(0xFF94A3B8)),
+              const SizedBox(width: 6),
+              Text(request.divisi.namaDivisi,
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+            ]),
             if (request.catatan != null && request.catatan!.isNotEmpty) ...[
               const SizedBox(height: 8),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFE2E8F0))),
-                child: Text(request.catatan!, style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFE2E8F0))),
+                child: Text(request.catatan!,
+                    style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
               ),
             ],
           ],

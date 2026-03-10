@@ -13,7 +13,11 @@ class RequestAccountListScreen extends StatefulWidget {
 
 class _RequestAccountListScreenState extends State<RequestAccountListScreen> {
   List<RequestAccount> _requests = [];
+  List<RequestAccount> _filtered = [];
   bool _isLoading = true;
+  String _selectedFilter = 'SEMUA';
+
+  final List<String> _filters = ['SEMUA', 'PENDING', 'DIKERJAKAN', 'SELESAI'];
 
   @override
   void initState() {
@@ -23,14 +27,24 @@ class _RequestAccountListScreenState extends State<RequestAccountListScreen> {
 
   Future<void> _loadData() async {
     try {
+      setState(() => _isLoading = true);
       final data = await RequestAccountService.getAll();
       setState(() {
         _requests = data;
+        _applyFilter();
         _isLoading = false;
       });
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) _showSnackBar('Gagal memuat data: $e', isError: true);
+    }
+  }
+
+  void _applyFilter() {
+    if (_selectedFilter == 'SEMUA') {
+      _filtered = _requests;
+    } else {
+      _filtered = _requests.where((r) => (r.status ?? 'PENDING') == _selectedFilter).toList();
     }
   }
 
@@ -131,6 +145,17 @@ class _RequestAccountListScreenState extends State<RequestAccountListScreen> {
     );
   }
 
+  Map<String, dynamic> _getStatusStyle(String? status) {
+    switch (status ?? 'PENDING') {
+      case 'DIKERJAKAN':
+        return {'color': const Color(0xFFF59E0B), 'bg': const Color(0xFFFEF3C7), 'icon': Icons.build_circle_rounded, 'label': 'Dikerjakan'};
+      case 'SELESAI':
+        return {'color': const Color(0xFF10B981), 'bg': const Color(0xFFD1FAE5), 'icon': Icons.check_circle_rounded, 'label': 'Selesai'};
+      default:
+        return {'color': const Color(0xFF64748B), 'bg': const Color(0xFFF1F5F9), 'icon': Icons.pending_rounded, 'label': 'Pending'};
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -144,20 +169,63 @@ class _RequestAccountListScreenState extends State<RequestAccountListScreen> {
         title: const Text('Daftar Request Akun',
             style: TextStyle(color: Color(0xFF1E293B), fontWeight: FontWeight.w800, fontSize: 18, letterSpacing: -0.5)),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF00B4DB)))
-          : _requests.isEmpty
-              ? _buildEmptyState()
-              : RefreshIndicator(
-                  onRefresh: _loadData,
-                  color: const Color(0xFF00B4DB),
-                  child: ListView.builder(
-                    padding: const EdgeInsets.only(left: 20, right: 20, bottom: 100, top: 10),
-                    physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                    itemCount: _requests.length,
-                    itemBuilder: (context, index) => _buildRequestCard(_requests[index]),
+      body: Column(
+        children: [
+          // FILTER CHIPS
+          SizedBox(
+            height: 50,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              itemCount: _filters.length,
+              itemBuilder: (context, index) {
+                final filter = _filters[index];
+                final isSelected = _selectedFilter == filter;
+                return GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      _selectedFilter = filter;
+                      _applyFilter();
+                    });
+                  },
+                  child: Container(
+                    margin: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: isSelected ? const Color(0xFF00B4DB) : Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: isSelected ? const Color(0xFF00B4DB) : const Color(0xFFE2E8F0)),
+                      boxShadow: isSelected ? [BoxShadow(color: const Color(0xFF00B4DB).withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 4))] : [],
+                    ),
+                    child: Center(
+                      child: Text(filter,
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold,
+                              color: isSelected ? Colors.white : const Color(0xFF64748B))),
+                    ),
                   ),
-                ),
+                );
+              },
+            ),
+          ),
+
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator(color: Color(0xFF00B4DB)))
+                : _filtered.isEmpty
+                    ? _buildEmptyState()
+                    : RefreshIndicator(
+                        onRefresh: _loadData,
+                        color: const Color(0xFF00B4DB),
+                        child: ListView.builder(
+                          padding: const EdgeInsets.only(left: 20, right: 20, bottom: 100, top: 10),
+                          physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                          itemCount: _filtered.length,
+                          itemBuilder: (context, index) => _buildRequestCard(_filtered[index]),
+                        ),
+                      ),
+          ),
+        ],
+      ),
       floatingActionButton: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
@@ -184,24 +252,16 @@ class _RequestAccountListScreenState extends State<RequestAccountListScreen> {
   }
 
   Widget _buildRequestCard(RequestAccount request) {
-    Color statusColor;
-    Color statusBgColor;
-    String statusText = request.status ?? 'PENDING';
-
-    if (statusText == 'APPROVED') {
-      statusColor = const Color(0xFF10B981);
-      statusBgColor = const Color(0xFF10B981).withOpacity(0.1);
-    } else if (statusText == 'REJECTED') {
-      statusColor = const Color(0xFFEF4444);
-      statusBgColor = const Color(0xFFEF4444).withOpacity(0.1);
-    } else {
-      statusColor = const Color(0xFFF59E0B);
-      statusBgColor = const Color(0xFFF59E0B).withOpacity(0.1);
-    }
+    final statusStyle = _getStatusStyle(request.status);
+    final statusColor = statusStyle['color'] as Color;
+    final statusBg = statusStyle['bg'] as Color;
+    final statusIcon = statusStyle['icon'] as IconData;
+    final statusLabel = statusStyle['label'] as String;
 
     return GestureDetector(
-      onTap: () {
-        Navigator.push(context, MaterialPageRoute(builder: (_) => RequestAccountDetailScreen(request: request)));
+      onTap: () async {
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => RequestAccountDetailScreen(request: request)));
+        _loadData();
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 16),
@@ -241,11 +301,19 @@ class _RequestAccountListScreenState extends State<RequestAccountListScreen> {
                             ],
                           ),
                         ),
+                        // STATUS BADGE
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(color: statusBgColor, borderRadius: BorderRadius.circular(20)),
-                          child: Text(statusText,
-                              style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.bold)),
+                          decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(20)),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(statusIcon, size: 13, color: statusColor),
+                              const SizedBox(width: 5),
+                              Text(statusLabel,
+                                  style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -313,6 +381,33 @@ class _RequestAccountListScreenState extends State<RequestAccountListScreen> {
                   const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8)),
                 ],
               ),
+
+              // TANGGAL PENGERJAAN (kalau ada)
+              if (request.tanggalPengerjaan != null) ...[
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: const BoxDecoration(color: Color(0xFFF1F5F9), shape: BoxShape.circle),
+                      child: const Icon(Icons.engineering_rounded, size: 16, color: Color(0xFF64748B)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Tanggal Pengerjaan',
+                              style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontWeight: FontWeight.w500)),
+                          Text(_formatDate(request.tanggalPengerjaan),
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -334,9 +429,9 @@ class _RequestAccountListScreenState extends State<RequestAccountListScreen> {
           const Text('Belum Ada Request Akun',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
           const SizedBox(height: 8),
-          const Text('Data permintaan akun aplikasi\nakan ditampilkan di sini.',
+          Text('Tidak ada request dengan status "$_selectedFilter"',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: Color(0xFF64748B), height: 1.5)),
+              style: const TextStyle(fontSize: 14, color: Color(0xFF64748B), height: 1.5)),
         ],
       ),
     );

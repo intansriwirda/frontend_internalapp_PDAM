@@ -13,7 +13,11 @@ class ComplaintListScreen extends StatefulWidget {
 
 class _ComplaintListScreenState extends State<ComplaintListScreen> {
   List<Complaint> _complaints = [];
+  List<Complaint> _filtered = [];
   bool _isLoading = true;
+  String _selectedFilter = 'SEMUA';
+
+  final List<String> _filters = ['SEMUA', 'PENDING', 'DIKERJAKAN', 'SELESAI'];
 
   @override
   void initState() {
@@ -23,14 +27,24 @@ class _ComplaintListScreenState extends State<ComplaintListScreen> {
 
   Future<void> _loadData() async {
     try {
+      setState(() => _isLoading = true);
       final data = await ComplaintService.getAll();
       setState(() {
         _complaints = data;
+        _applyFilter();
         _isLoading = false;
       });
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) _showSnackBar('Gagal memuat data: $e', isError: true);
+    }
+  }
+
+  void _applyFilter() {
+    if (_selectedFilter == 'SEMUA') {
+      _filtered = _complaints;
+    } else {
+      _filtered = _complaints.where((c) => (c.status ?? 'PENDING') == _selectedFilter).toList();
     }
   }
 
@@ -131,6 +145,17 @@ class _ComplaintListScreenState extends State<ComplaintListScreen> {
     );
   }
 
+  Map<String, dynamic> _getStatusStyle(String? status) {
+    switch (status ?? 'PENDING') {
+      case 'DIKERJAKAN':
+        return {'color': const Color(0xFFF59E0B), 'bg': const Color(0xFFFEF3C7), 'icon': Icons.build_circle_rounded, 'label': 'Dikerjakan'};
+      case 'SELESAI':
+        return {'color': const Color(0xFF10B981), 'bg': const Color(0xFFD1FAE5), 'icon': Icons.check_circle_rounded, 'label': 'Selesai'};
+      default:
+        return {'color': const Color(0xFF64748B), 'bg': const Color(0xFFF1F5F9), 'icon': Icons.pending_rounded, 'label': 'Pending'};
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -144,20 +169,63 @@ class _ComplaintListScreenState extends State<ComplaintListScreen> {
         title: const Text('Daftar Komplain',
             style: TextStyle(color: Color(0xFF1E293B), fontWeight: FontWeight.w800, fontSize: 18, letterSpacing: -0.5)),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF00B4DB)))
-          : _complaints.isEmpty
-              ? _buildEmptyState()
-              : RefreshIndicator(
-                  onRefresh: _loadData,
-                  color: const Color(0xFF00B4DB),
-                  child: ListView.builder(
-                    padding: const EdgeInsets.only(left: 20, right: 20, bottom: 100, top: 10),
-                    physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                    itemCount: _complaints.length,
-                    itemBuilder: (context, index) => _buildComplaintCard(_complaints[index]),
+      body: Column(
+        children: [
+          // FILTER CHIPS
+          SizedBox(
+            height: 50,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              itemCount: _filters.length,
+              itemBuilder: (context, index) {
+                final filter = _filters[index];
+                final isSelected = _selectedFilter == filter;
+                return GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      _selectedFilter = filter;
+                      _applyFilter();
+                    });
+                  },
+                  child: Container(
+                    margin: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: isSelected ? const Color(0xFF00B4DB) : Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: isSelected ? const Color(0xFF00B4DB) : const Color(0xFFE2E8F0)),
+                      boxShadow: isSelected ? [BoxShadow(color: const Color(0xFF00B4DB).withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 4))] : [],
+                    ),
+                    child: Center(
+                      child: Text(filter,
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold,
+                              color: isSelected ? Colors.white : const Color(0xFF64748B))),
+                    ),
                   ),
-                ),
+                );
+              },
+            ),
+          ),
+
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator(color: Color(0xFF00B4DB)))
+                : _filtered.isEmpty
+                    ? _buildEmptyState()
+                    : RefreshIndicator(
+                        onRefresh: _loadData,
+                        color: const Color(0xFF00B4DB),
+                        child: ListView.builder(
+                          padding: const EdgeInsets.only(left: 20, right: 20, bottom: 100, top: 10),
+                          physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                          itemCount: _filtered.length,
+                          itemBuilder: (context, index) => _buildComplaintCard(_filtered[index]),
+                        ),
+                      ),
+          ),
+        ],
+      ),
       floatingActionButton: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
@@ -184,9 +252,16 @@ class _ComplaintListScreenState extends State<ComplaintListScreen> {
   }
 
   Widget _buildComplaintCard(Complaint complaint) {
+    final statusStyle = _getStatusStyle(complaint.status);
+    final statusColor = statusStyle['color'] as Color;
+    final statusBg = statusStyle['bg'] as Color;
+    final statusIcon = statusStyle['icon'] as IconData;
+    final statusLabel = statusStyle['label'] as String;
+
     return GestureDetector(
-      onTap: () {
-        Navigator.push(context, MaterialPageRoute(builder: (_) => ComplaintDetailScreen(complaint: complaint)));
+      onTap: () async {
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => ComplaintDetailScreen(complaint: complaint)));
+        _loadData();
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 16),
@@ -200,24 +275,46 @@ class _ComplaintListScreenState extends State<ComplaintListScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // BARIS ATAS
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF00B4DB).withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFF00B4DB).withOpacity(0.3)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        const Icon(Icons.apps_rounded, size: 14, color: Color(0xFF0091B3)),
-                        const SizedBox(width: 6),
-                        Text(complaint.aplikasi.namaAplikasi,
-                            style: const TextStyle(color: Color(0xFF0091B3), fontSize: 12, fontWeight: FontWeight.bold)),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF00B4DB).withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: const Color(0xFF00B4DB).withOpacity(0.3)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.apps_rounded, size: 14, color: Color(0xFF0091B3)),
+                              const SizedBox(width: 6),
+                              Text(complaint.aplikasi.namaAplikasi,
+                                  style: const TextStyle(color: Color(0xFF0091B3), fontSize: 12, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                        ),
+                        // STATUS BADGE
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(20)),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(statusIcon, size: 13, color: statusColor),
+                              const SizedBox(width: 5),
+                              Text(statusLabel,
+                                  style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -237,7 +334,6 @@ class _ComplaintListScreenState extends State<ComplaintListScreen> {
               const Divider(color: Color(0xFFF1F5F9), height: 1),
               const SizedBox(height: 16),
 
-              // TANGGAL
               Row(
                 children: [
                   Container(
@@ -262,7 +358,6 @@ class _ComplaintListScreenState extends State<ComplaintListScreen> {
               ),
               const SizedBox(height: 16),
 
-              // NAMA PELAPOR
               Row(
                 children: [
                   Container(
@@ -288,7 +383,6 @@ class _ComplaintListScreenState extends State<ComplaintListScreen> {
               ),
               const SizedBox(height: 16),
 
-              // DESKRIPSI MASALAH
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
@@ -310,7 +404,6 @@ class _ComplaintListScreenState extends State<ComplaintListScreen> {
                 ),
               ),
 
-              // Indikator jumlah foto
               if (complaint.images.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Row(
@@ -343,9 +436,9 @@ class _ComplaintListScreenState extends State<ComplaintListScreen> {
           const Text('Belum Ada Komplain',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
           const SizedBox(height: 8),
-          const Text('Data komplain dan saran yang masuk\nakan ditampilkan di sini.',
+          Text('Tidak ada komplain dengan status "$_selectedFilter"',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: Color(0xFF64748B), height: 1.5)),
+              style: const TextStyle(fontSize: 14, color: Color(0xFF64748B), height: 1.5)),
         ],
       ),
     );
